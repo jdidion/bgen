@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["bgen-lib", "bgen-cli"]
+
+[workspace.package]
+version = "0.1.0"
+authors = ["John Didion <github@didion.net>"]
+description = "Rust library and command line tools for working with BGEN files"
+repository = "https://github.com/jdidion/bgen"
+homepage = "https://github.com/jdidion/bgen"
+license = "MIT"
+edition = "2024"
+rust-version = "1.90.0"
+
+[workspace.dependencies]
+log = "0"
+thiserror = "1"
+rstest = "0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+# The profile that 'cargo dist' will build with
+[profile.dist]
+inherits = "release"
+lto = "thin"

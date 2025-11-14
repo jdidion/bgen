@@ -20,26 +20,31 @@ These tools are used in the CI/CD workflows, and there are [aliases](#code-conve
 * [`cargo-audit`](https://github.com/RustSec/rustsec/tree/main/cargo-audit) to perform a security audit of dependencies.
   * Installation: `cargo install cargo-audit`
   * Usage: `cargo audit`
+
 ## Project structure
 
-This project uses the [conventional Cargo package layout](https://doc.rust-lang.org/cargo/guide/project-layout.html).
+This project uses the [conventional Cargo package layout](https://doc.rust-lang.org/cargo/guide/project-layout.html) within a [Cargo workspace](https://doc.rust-lang.org/cargo/reference/workspaces.html).
 
 * `.cargo/config.toml`: Cargo configuration. This is primarily used to define [aliases]() for commonly used Cargo commands.
 * `.github/ISSUE_TEMPLATE`: [Issue form templates](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/configuring-issue-templates-for-your-repository#creating-issue-forms) for creating new GitHub issues.
 * `.github/workflows`: Workflows for continuous integration (CI) and deployment (CD).
 * `.gitignore`: Files to ignore when committing changes with `git`, i.e., files that should not be version controlled.
-* `benches/`: Optional directory with benchmarks using [`divan`](https://github.com/nvzqz/divan).
-* `build.rs`: Build script that is executed when building the project.
-* `Cargo.toml`: The project manifest. This contains all the necessary information for building and publishing the project crate(s).
+* `Cargo.toml`: The workspace project manifest. This contains the common configuration for the `bgen-lib` and `bgen-cli` projects.
 * `cliff.toml`: Configuration for [`git-cliff`](https://github.com/orhun/git-cliff), which automatically generates the changelog based on commit messages.
 * `clippy.toml`: Configuration for Clippy, the Rust linter that is used to check the project's code against best practices.
 * `docs/`: All project documentation.
-* `examples/`: Optional directory with example programs.
+
 * `LICENSE`: The project license.
 * `README.md`: The project description. This is displayed on GitHub, on the [crates.io](https://crates.io/) page for the project, and on the [docs.rs](https://docs.rs/) documentation for the project.
 * `release-plz.toml`: Configuration for [release-plz](https://release-plz.ieni.dev/), which is used to automate releases.
 * `rustfmt.toml`: Configuration for [rustfmt](https://github.com/rust-lang/rustfmt), which is used to automatically format the project's code, and to check code formatting in the CI workflow.
-* `src/`: All Rust source code, including unit tests.
+* `bgen-cli`
+  * `build.rs`: Build script that is executed when building the project.
+  * `Cargo.toml`: The bin project manifest. This contains all the necessary information for building and publishing the project binary.
+  * `src/`: All Rust source code for the CLI, including unit tests.
+* `bgen-lib`
+  * `Cargo.toml`: The lib project manifest. This contains all the necessary information for building and publishing the project library crate.
+  * `src/`: All Rust source code for the library, including unit tests.
 
 ## Git etiquette
 
@@ -188,7 +193,6 @@ Several checks will be run automatically when you open a PR and each time you pu
 * Run all unit tests
 * Check code formatting
 * Check code style
-
 
 The [development lifecycle](#development-lifecycle) section describes how you can run these same checks locally; you should make sure to do so before opening/updating a PR.
 If any of these checkes fail, you must resolve them before requesting a review.

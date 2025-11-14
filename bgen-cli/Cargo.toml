@@ -10,3 +10,9 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+clap = { version = "4", features = ["derive", "string"] }
+log.workspace = true
+thiserror.workspace = true
+
+[build-dependencies]
+built = { version = "0", features = ["git2"] }

@@ -17,11 +17,22 @@ log = "0"
 thiserror = "1"
 rstest = "0"
 
+# Config for 'cargo dist'
+[workspace.metadata.dist]
+ci = ["github"]
+installers = ["shell", "powershell"]
+targets = [
+    "x86_64-unknown-linux-gnu", 
+    "x86_64-apple-darwin", 
+    "aarch64-apple-darwin",
+]
+# Necessary to be able to modify the release workflow
+allow-dirty = ["ci"]
+
 [profile.release]
 lto = true
 codegen-units = 1
 
-# The profile that 'cargo dist' will build with
 [profile.dist]
 inherits = "release"
 lto = "thin"

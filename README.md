@@ -10,7 +10,7 @@
 
 ## Overview
 
-Rust library for working with BGEN files
+Rust library and command line tools for working with [BGEN](https://www.chg.ox.ac.uk/~gav/bgen_format/index.html) files.
 
 ## Resources
 
@@ -39,9 +39,7 @@ cargo add bgen
 
 ## Usage
 
-<!-- Describe here how to use the tool. There should at least be some basic usage information and examples here even if there is full documentation on docs.rs or readthedocs. -->
-
-<!-- Other sections you may want to include: Performance/Benchmarks, FAQ, Known Issues, Acknowledgements -->
+TODO
 
 ## Disclaimer
 

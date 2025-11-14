@@ -4,7 +4,7 @@ This directory contains comprehensive tests for the BGEN library, including test
 
 ## Overview
 
-**Total: 99 tests** (all passing ✅)
+**Total: 119 tests** (all passing ✅)
 - Unit tests for individual components: 12 tests
 - Integration tests with real data files: 17 tests
 - Ported from limix/bgen: 16 tests (haplotypes + complex + simple)
@@ -13,6 +13,7 @@ This directory contains comprehensive tests for the BGEN library, including test
 - Edge case tests: 15 tests
 - Robustness and stress tests: 13 tests
 - Python bgen compatibility tests: 14 tests
+- Julia BGEN.jl compatibility tests: 20 tests
 
 ## Test Files
 
@@ -106,6 +107,30 @@ These tests were ported from the C implementation to ensure compatibility and co
   - **`test_zstd_vs_zlib_consistency`**: Compares Zstd and Zlib results for consistency
   - **`test_complex_variable_ploidy_all_variants`**: Tests ploidy for all 10 complex variants
 
+### Julia BGEN.jl Compatibility Tests
+
+- **test_julia_compat.rs** - 20 tests ported from [OpenMendel/BGEN.jl](https://github.com/OpenMendel/BGEN.jl)
+  - **`test_header_fields`**: Validates exact header field values (offset, length, num_variants, num_samples, compression, layout)
+  - **`test_file_size`**: Tests that file size matches expected value
+  - **`test_samples`**: Tests sample identifier parsing and format (e.g., "sample_001", "sample_002", ...)
+  - **`test_variant_metadata`**: Tests variant metadata parsing (ID, RSID, chromosome, position, alleles)
+  - **`test_preamble_fields`**: Tests genotype preamble fields (phased, min/max ploidy, bit depth, num_samples)
+  - **`test_getters`**: Tests getter functions for file-level and variant-level properties
+  - **`test_10bit_precision`**: Tests 10-bit precision specifically
+  - **`test_11bit_precision`**: Tests 11-bit precision
+  - **`test_complex_24bit`**: Tests complex file with 24-bit precision
+  - **`test_all_variants_readable_10bits`**: Tests reading all 199 variants from 10-bit file
+  - **`test_haplotypes_dosage`**: Tests haplotype dosage calculation for phased data
+  - **`test_missing_file_julia`**: Tests graceful handling of non-existent files
+  - **`test_variant_order`**: Tests that variants are read in correct order
+  - **`test_complex_ploidy_values`**: Tests specific ploidy values in complex file (1, 2, 2, 2) and (1, 1, 1, 1)
+  - **`test_bit_depth_range`**: Tests various bit depths (1, 2, 8, 10, 11, 14, 16, 32) are correctly identified
+  - **`test_probability_bounds`**: Tests that all probabilities are within [0, 1] across multiple files
+  - **`test_consistent_sample_count`**: Tests sample count is consistent across variants
+  - **`test_allele_consistency`**: Tests that alleles are consistently parsed and non-empty
+  - **`test_compression_type`**: Tests that compression type (Zlib, Zstd) is correctly identified
+  - **`test_layout_type`**: Tests that layout type (V1, V2) is correctly identified
+
 ## Test Data
 
 Test data files are located in `tests/data/`:
@@ -122,6 +147,11 @@ Test data files are located in `tests/data/`:
 - `example.16bits.zstd.bgen` - 16-bit precision with Zstd compression
 - `complex.16bits.bgen` - Complex file with 16-bit precision (4 samples, 10 variants)
 - `complex.bgen` - Base complex file (4 samples, 10 variants, variable precision)
+
+### From OpenMendel/BGEN.jl (Julia parser)
+- `example.10bits.bgen` - 10-bit precision (500 samples, 199 variants)
+- `example.11bits.bgen` - 11-bit precision (500 samples, 199 variants)
+- `complex.24bits.bgen` - Complex file with 24-bit precision (4 samples, 10 variants)
 
 ### Reference Data Files
 - `example.gen` - GEN format reference data (for validation)

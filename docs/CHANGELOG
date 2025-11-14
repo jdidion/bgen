@@ -1,9 +1,9 @@
 * Created project from [rust template](https://github.com/jdidion/rust-template).
 * Used Cursor with Claude 4.5 to:
   * Generate code using the following prompt
-  > Implement a Rust reader for the BGEN format in the bgen-lib folder. The format is described here https://www.chg.ox.ac.uk/\~gav/bgen_format/spec/latest.html . There is also a PDF with a table that describes the format here https://github.com/limix/bgen/blob/main/bgen-file-format.pdf . Use the winnow library to implement the parser.
+  > Implement a Rust reader for the BGEN format in the bgen-lib folder. The format is described here https://www.chg.ox.ac.uk/\~gav/bgen_format/spec/latest.html . There is also a PDF with a table that describes the format here https://github.com/limix/bgen/blob/main/bgen-file-format.pdf. Use the winnow library to implement the parser.
   * Add tests using the following prompts:
   > This project is a BGEN parser writen in python: https://github.com/limix/bgen. It has tests in the `test` folder. Port those tests to rust in the bgen-lib project.
   > This project is a BGEN parser writen in python: https://github.com/jeremymcrae/bgen. It has tests in the `tests` folder. Clone the project to a temp directory and then port those tests to rust in the bgen-lib project.
-  > This project is a BGEN parser writen in julia: https://github.com/OpenMendel/BGEN.jl. It has tests in the `test` folder. Port those tests to rust in the bgen-lib project.
-  > This project is a BGEN parser writen in c++: https://enkre.net/cgi-bin/code/bgen/dir?ci=trunk. It has tests in the `test` folder. Port those tests to rust in the bgen-lib project.
+  > This project is a BGEN parser writen in julia: https://github.com/OpenMendel/BGEN.jl. It has tests in the `test` folder. Clone the project to a temp directory and then port those tests to rust in the bgen-lib project.
+  > This project is a BGEN parser writen in c++: https://enkre.net/cgi-bin/code/bgen/dir?ci=trunk. It has tests in the `test` folder. Clone the project to a temp directory and then port those tests to rust in the bgen-lib project.

@@ -4,7 +4,7 @@ This directory contains comprehensive tests for the BGEN library, including test
 
 ## Overview
 
-**Total: 119 tests** (all passing ✅)
+**Total: 141 tests** (all passing ✅)
 - Unit tests for individual components: 12 tests
 - Integration tests with real data files: 17 tests
 - Ported from limix/bgen: 16 tests (haplotypes + complex + simple)
@@ -14,6 +14,7 @@ This directory contains comprehensive tests for the BGEN library, including test
 - Robustness and stress tests: 13 tests
 - Python bgen compatibility tests: 14 tests
 - Julia BGEN.jl compatibility tests: 20 tests
+- C++ BGEN library compatibility tests: 22 tests
 
 ## Test Files
 
@@ -130,6 +131,41 @@ These tests were ported from the C implementation to ensure compatibility and co
   - **`test_allele_consistency`**: Tests that alleles are consistently parsed and non-empty
   - **`test_compression_type`**: Tests that compression type (Zlib, Zstd) is correctly identified
   - **`test_layout_type`**: Tests that layout type (V1, V2) is correctly identified
+
+### C++ BGEN Library Compatibility Tests
+
+- **test_cpp_compat.rs** - 22 tests ported from the reference C++ implementation (https://enkre.net/cgi-bin/code/bgen)
+  - **Header Format Tests (3 tests)**:
+    - **`test_header_block_reading_basic`**: Tests basic header parsing
+    - **`test_header_v11_format`**: Tests v1.1 format header
+    - **`test_header_with_different_compressions`**: Tests Zlib and Zstd compression detection
+  - **Variant Data Block Tests - V1.0/V1.1 (2 tests)**:
+    - **`test_v10_v11_variant_reading`**: Tests v1.1 variant block reading
+    - **`test_v11_all_variants_readable`**: Tests reading all 199 variants from v1.1 file
+  - **Variant Data Block Tests - V1.2 (4 tests)**:
+    - **`test_v12_unphased_data_reading`**: Tests unphased data reading
+    - **`test_v12_phased_data_reading`**: Tests phased (haplotype) data reading
+    - **`test_v12_multiple_bit_depths`**: Tests specific bit depths (1, 2, 8, 14, 16, 32)
+    - **`test_v12_all_bit_depths_1_to_32`**: Tests all available bit depth files
+  - **Probability Bound Tests (2 tests)**:
+    - **`test_probability_values_in_bounds`**: Tests probabilities are in [0, 1]
+    - **`test_probability_sum_constraint`**: Tests probability sums approximately equal 1.0
+  - **Complex Variant Tests (2 tests)**:
+    - **`test_complex_variable_ploidy`**: Tests variable ploidy (1, 2, 2, 2)
+    - **`test_complex_multiallelic`**: Tests multi-allelic variants (3+ alleles)
+    - **`test_complex_all_bit_depths`**: Tests complex files with various bit depths
+  - **Sample Count Tests (2 tests)**:
+    - **`test_sample_count_consistency`**: Tests sample count consistency across variants
+    - **`test_different_sample_counts`**: Tests files with different sample counts (4, 500)
+  - **Variant Identifier Tests (2 tests)**:
+    - **`test_variant_identifiers_complete`**: Tests all identifier fields are parsed
+    - **`test_variant_position_ordering`**: Tests variant positions are in order
+  - **Round-trip and Consistency Tests (2 tests)**:
+    - **`test_reset_and_reread`**: Tests resetting and re-reading variants
+    - **`test_partial_reading`**: Tests reading only some variants
+  - **Error Handling Tests (2 tests)**:
+    - **`test_missing_file_error`**: Tests graceful handling of missing files
+    - **`test_invalid_file_error`**: Tests rejection of invalid BGEN files
 
 ## Test Data
 

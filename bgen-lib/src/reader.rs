@@ -129,14 +129,16 @@ impl<R: Read + Seek> BgenReader<R> {
         }
         
         // We need to read the entire variant data block
-        // The size is not known in advance, so we'll read incrementally
+        // Layout 1 (v1.1): variant blocks start with num_samples (4 bytes)
+        // Layout 2 (v1.2): variant blocks do NOT start with num_samples
         
-        // First, read variant identifier
-        // This requires reading the first part to get the lengths
-        
-        // Read number of samples (4 bytes)
-        let mut num_samples_bytes = [0u8; 4];
-        self.reader.read_exact(&mut num_samples_bytes)?;
+        if self.header.layout == Layout::V1 {
+            // Read and validate num_samples for Layout 1
+            let mut num_samples_bytes = [0u8; 4];
+            self.reader.read_exact(&mut num_samples_bytes)?;
+            let _num_samples = u32::from_le_bytes(num_samples_bytes);
+            // Could validate that _num_samples == self.header.num_samples
+        }
         
         // Read variant ID length (2 bytes) and ID
         let mut id_len_bytes = [0u8; 2];
@@ -198,20 +200,30 @@ impl<R: Read + Seek> BgenReader<R> {
         
         // Check if compressed
         let genotype_data = if self.header.compression != Compression::None {
-            // First 4 bytes are uncompressed length
-            let mut uncomp_len_input = geno_input;
-            let uncompressed_length: u32 = winnow::binary::le_u32
-                .parse_next(&mut uncomp_len_input)
-                .map_err(|e: winnow::error::ErrMode<winnow::error::ContextError>| BgenError::Parse(format!("Failed to parse uncompressed length: {:?}", e)))?;
+            // Layout 2: First 4 bytes are uncompressed length
+            // Layout 1: No uncompressed length field, entire block is compressed data
             
-            // Rest is compressed data
-            let compressed_data = &geno_data[4..];
+            let (compressed_data, uncompressed_length) = match self.header.layout {
+                Layout::V2 => {
+                    // First 4 bytes are uncompressed length
+                    let mut uncomp_len_input = geno_input;
+                    let uncomp_len: u32 = winnow::binary::le_u32
+                        .parse_next(&mut uncomp_len_input)
+                        .map_err(|e: winnow::error::ErrMode<winnow::error::ContextError>| BgenError::Parse(format!("Failed to parse uncompressed length: {:?}", e)))?;
+                    (&geno_data[4..], uncomp_len as usize)
+                }
+                Layout::V1 => {
+                    // For Layout 1: entire block is compressed, uncompressed size = num_samples * 6 bytes
+                    let uncomp_len = self.header.num_samples as usize * 6;
+                    (&geno_data[..], uncomp_len)
+                }
+            };
             
             // Decompress
             let decompressed = crate::decompression::decompress(
                 compressed_data,
                 self.header.compression,
-                uncompressed_length as usize,
+                uncompressed_length,
             )?;
             
             // Parse decompressed data

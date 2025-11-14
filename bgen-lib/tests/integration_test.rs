@@ -25,8 +25,7 @@ fn create_test_bgen_v12() -> Vec<u8> {
     data.extend_from_slice(&flags.to_le_bytes());
     
     // Variant data block
-    // Number of samples
-    data.extend_from_slice(&2u32.to_le_bytes());
+    // Note: Variant data does NOT start with num_samples in actual BGEN files
     
     // Variant ID
     let id = "VAR001";

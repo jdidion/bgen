@@ -4,7 +4,7 @@
 
 use bgen::{BgenReader, GenotypeData, Layout};
 
-const V11_PATH: &str = "test-data/example.v11.bgen";
+const V11_PATH: &str = "tests/data/example.v11.bgen";
 
 #[test]
 fn test_v11_file_metadata() {

@@ -10,7 +10,7 @@
 
 use bgen::{BgenReader, GenotypeData, Layout};
 
-const COMPLEX_PATH: &str = "test-data/complex.23bits.bgen";
+const COMPLEX_PATH: &str = "tests/data/complex.23bits.bgen";
 
 #[test]
 fn test_complex_file_metadata() {

@@ -2,7 +2,7 @@
 
 use bgen::{BgenReader};
 
-const HAPLOTYPES_PATH: &str = "test-data/haplotypes.bgen";
+const HAPLOTYPES_PATH: &str = "tests/data/haplotypes.bgen";
 
 #[test]
 fn test_can_open_file() {

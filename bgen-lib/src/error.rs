@@ -1,14 +1,14 @@
 //! Error types for the BGEN parser
 
 use std::io;
-use thiserror::Error;
 use winnow::Partial;
+use winnow::error::{ContextError, ParseError};
 
 /// Result type for BGEN operations
 pub type Result<T> = std::result::Result<T, BgenError>;
 
 /// Errors that can occur when reading BGEN files
-#[derive(Debug, Error)]
+#[derive(Debug, thiserror::Error)]
 pub enum BgenError {
     /// I/O error
     #[error("I/O error: {0}")]
@@ -43,15 +43,14 @@ pub enum BgenError {
     Utf8(#[from] std::string::FromUtf8Error),
 }
 
-impl From<winnow::error::ParseError<&[u8], winnow::error::ContextError>> for BgenError {
-    fn from(err: winnow::error::ParseError<&[u8], winnow::error::ContextError>) -> Self {
+impl From<ParseError<&[u8], ContextError>> for BgenError {
+    fn from(err: ParseError<&[u8], ContextError>) -> Self {
         BgenError::Parse(format!("{:?}", err))
     }
 }
 
-impl From<winnow::error::ParseError<Partial<&[u8]>, winnow::error::ContextError>> for BgenError {
-    fn from(err: winnow::error::ParseError<Partial<&[u8]>, winnow::error::ContextError>) -> Self {
+impl From<ParseError<Partial<&[u8]>, ContextError>> for BgenError {
+    fn from(err: ParseError<Partial<&[u8]>, ContextError>) -> Self {
         BgenError::Parse(format!("{:?}", err))
     }
 }
-

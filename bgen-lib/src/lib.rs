@@ -6,36 +6,36 @@
 //! as specified at <https://www.chg.ox.ac.uk/~gav/bgen_format/spec/latest.html>
 
 use winnow::binary::{le_u16, le_u32};
-use winnow::error::ErrMode;
+use winnow::error::{ContextError, ErrMode, ModalResult};
 use winnow::token::take;
 use winnow::{Parser, Partial};
 
-pub mod error;
-pub mod types;
 pub mod decompression;
+pub mod error;
 pub mod parser;
-pub mod reader;
 pub mod probabilities;
+pub mod reader;
+pub mod types;
 
 pub use error::{BgenError, Result};
-pub use types::*;
+pub use probabilities::{
+    ProbabilityDecoder, extract_layout2_probabilities, extract_sample_probabilities,
+};
 pub use reader::BgenReader;
-pub use probabilities::{ProbabilityDecoder, extract_layout2_probabilities, extract_sample_probabilities};
+pub use types::*;
 
 /// Parse a length-prefixed string (2-byte length prefix)
-fn parse_string_2(input: &mut Partial<&[u8]>) -> std::result::Result<String, ErrMode<winnow::error::ContextError>> {
+fn parse_string_2(input: &mut Partial<&[u8]>) -> ModalResult<String, ContextError> {
     let len = le_u16.parse_next(input)? as usize;
     let bytes = take(len).parse_next(input)?;
-    String::from_utf8(bytes.to_vec())
-        .map_err(|_| ErrMode::Cut(winnow::error::ContextError::new()))
+    String::from_utf8(bytes.to_vec()).map_err(|_| ErrMode::Cut(ContextError::new()))
 }
 
 /// Parse a length-prefixed string (4-byte length prefix)
-fn parse_string_4(input: &mut Partial<&[u8]>) -> std::result::Result<String, ErrMode<winnow::error::ContextError>> {
+fn parse_string_4(input: &mut Partial<&[u8]>) -> ModalResult<String, ContextError> {
     let len = le_u32.parse_next(input)? as usize;
     let bytes = take(len).parse_next(input)?;
-    String::from_utf8(bytes.to_vec())
-        .map_err(|_| ErrMode::Cut(winnow::error::ContextError::new()))
+    String::from_utf8(bytes.to_vec()).map_err(|_| ErrMode::Cut(ContextError::new()))
 }
 
 #[cfg(test)]

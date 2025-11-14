@@ -1,12 +1,14 @@
 //! High-level API for reading BGEN files
 
 use crate::error::{BgenError, Result};
-use crate::parser;
-use crate::types::*;
+use crate::types::{
+    Compression, GenotypeData, Header, Layout, SampleIdentifiers, Variant, VariantIdentifier,
+};
+use crate::{decompression, parser};
 use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
-use winnow::{Partial, Parser};
+use winnow::{Parser, Partial};
 
 /// A reader for BGEN files
 pub struct BgenReader<R: Read + Seek> {
@@ -31,63 +33,62 @@ impl<R: Read + Seek> BgenReader<R> {
     /// Create a new BGEN reader from a Read + Seek object
     pub fn new(reader: R) -> Result<Self> {
         let mut buf_reader = BufReader::new(reader);
-        
+
         // Read the offset (first 4 bytes)
         let mut offset_bytes = [0u8; 4];
         buf_reader.read_exact(&mut offset_bytes)?;
         let mut offset_input = Partial::new(offset_bytes.as_slice());
         let offset = parser::parse_offset(&mut offset_input)
             .map_err(|e| BgenError::Parse(format!("Failed to parse offset: {:?}", e)))?;
-        
+
         // Read header
         // First, read header length to know how much to read
         let mut header_len_bytes = [0u8; 4];
         buf_reader.read_exact(&mut header_len_bytes)?;
         let header_length = u32::from_le_bytes(header_len_bytes);
-        
+
         // Read the rest of the header
         let mut header_bytes = vec![0u8; header_length as usize];
         // Copy the header length bytes we already read
         header_bytes[0..4].copy_from_slice(&header_len_bytes);
         buf_reader.read_exact(&mut header_bytes[4..])?;
-        
+
         let mut header_input = Partial::new(header_bytes.as_slice());
         let mut header = parser::parse_header(&mut header_input)
             .map_err(|e| BgenError::Parse(format!("Failed to parse header: {:?}", e)))?;
         header.offset = offset;
-        
+
         // Validate magic number
         if &header.magic != b"bgen" && header.magic != [0, 0, 0, 0] {
             return Err(BgenError::InvalidMagicNumber);
         }
-        
+
         // Read sample identifiers if present
         let sample_identifiers = if header.has_sample_identifiers {
             // Read sample identifier block length
             let mut si_len_bytes = [0u8; 4];
             buf_reader.read_exact(&mut si_len_bytes)?;
             let si_length = u32::from_le_bytes(si_len_bytes);
-            
+
             // Read the entire sample identifier block
             let mut si_bytes = vec![0u8; si_length as usize];
             si_bytes[0..4].copy_from_slice(&si_len_bytes);
             buf_reader.read_exact(&mut si_bytes[4..])?;
-            
+
             let mut si_input = Partial::new(si_bytes.as_slice());
-            Some(
-                parser::parse_sample_identifiers(&mut si_input, header.num_samples)
-                    .map_err(|e| BgenError::Parse(format!("Failed to parse sample identifiers: {:?}", e)))?,
-            )
+            Some(parser::parse_sample_identifiers(&mut si_input, header.num_samples).map_err(
+                |e| BgenError::Parse(format!("Failed to parse sample identifiers: {:?}", e)),
+            )?)
         } else {
             None
         };
-        
+
         // Calculate where variant data starts (byte 4 + offset)
         let variant_data_offset = 4 + offset as u64;
-        
+
         // Seek to the start of variant data
         buf_reader.seek(SeekFrom::Start(variant_data_offset))?;
-        
+
         Ok(Self {
             reader: buf_reader,
             header,
@@ -96,42 +97,42 @@ impl<R: Read + Seek> BgenReader<R> {
             current_variant: 0,
         })
     }
-    
+
     /// Get the header
     pub fn header(&self) -> &Header {
         &self.header
     }
-    
+
     /// Get the sample identifiers (if available)
     pub fn sample_identifiers(&self) -> Option<&SampleIdentifiers> {
         self.sample_identifiers.as_ref()
     }
-    
+
     /// Get the number of variants in the file
     pub fn num_variants(&self) -> u32 {
         self.header.num_variants
     }
-    
+
     /// Get the number of samples in the file
     pub fn num_samples(&self) -> u32 {
         self.header.num_samples
     }
-    
+
     /// Get the current variant index
     pub fn current_variant_index(&self) -> usize {
         self.current_variant
     }
-    
+
     /// Read the next variant
     pub fn read_variant(&mut self) -> Result<Option<Variant>> {
         if self.current_variant >= self.header.num_variants as usize {
             return Ok(None);
         }
-        
+
         // We need to read the entire variant data block
         // Layout 1 (v1.1): variant blocks start with num_samples (4 bytes)
         // Layout 2 (v1.2): variant blocks do NOT start with num_samples
-        
+
         if self.header.layout == Layout::V1 {
             // Read and validate num_samples for Layout 1
             let mut num_samples_bytes = [0u8; 4];
@@ -139,32 +140,32 @@ impl<R: Read + Seek> BgenReader<R> {
             let _num_samples = u32::from_le_bytes(num_samples_bytes);
             // Could validate that _num_samples == self.header.num_samples
         }
-        
+
         // Read variant ID length (2 bytes) and ID
         let mut id_len_bytes = [0u8; 2];
         self.reader.read_exact(&mut id_len_bytes)?;
         let id_len = u16::from_le_bytes(id_len_bytes) as usize;
         let mut id_bytes = vec![0u8; id_len];
         self.reader.read_exact(&mut id_bytes)?;
-        
+
         // Read rsid length (2 bytes) and rsid
         let mut rsid_len_bytes = [0u8; 2];
         self.reader.read_exact(&mut rsid_len_bytes)?;
         let rsid_len = u16::from_le_bytes(rsid_len_bytes) as usize;
         let mut rsid_bytes = vec![0u8; rsid_len];
         self.reader.read_exact(&mut rsid_bytes)?;
-        
+
         // Read chromosome length (2 bytes) and chromosome
         let mut chr_len_bytes = [0u8; 2];
         self.reader.read_exact(&mut chr_len_bytes)?;
         let chr_len = u16::from_le_bytes(chr_len_bytes) as usize;
         let mut chr_bytes = vec![0u8; chr_len];
         self.reader.read_exact(&mut chr_bytes)?;
-        
+
         // Read position (4 bytes)
         let mut pos_bytes = [0u8; 4];
         self.reader.read_exact(&mut pos_bytes)?;
-        
+
         // Read number of alleles (2 bytes for Layout 2, implicit 2 for Layout 1)
         let num_alleles = match self.header.layout {
             Layout::V1 => 2u16,
@@ -174,7 +175,7 @@ impl<R: Read + Seek> BgenReader<R> {
                 u16::from_le_bytes(allele_count_bytes)
             }
         };
-        
+
         // Read alleles
         let mut alleles = Vec::new();
         for _ in 0..num_alleles {
@@ -185,31 +186,36 @@ impl<R: Read + Seek> BgenReader<R> {
             self.reader.read_exact(&mut allele_bytes)?;
             alleles.push(String::from_utf8(allele_bytes)?);
         }
-        
+
         // Read genotype data length
         let mut geno_len_bytes = [0u8; 4];
         self.reader.read_exact(&mut geno_len_bytes)?;
         let geno_total_length = u32::from_le_bytes(geno_len_bytes);
-        
+
         // Read the genotype data
         let mut geno_data = vec![0u8; geno_total_length as usize];
         self.reader.read_exact(&mut geno_data)?;
-        
+
         // Now parse the genotype data
         let mut geno_input = Partial::new(geno_data.as_slice());
-        
+
         // Check if compressed
         let genotype_data = if self.header.compression != Compression::None {
             // Layout 2: First 4 bytes are uncompressed length
             // Layout 1: No uncompressed length field, entire block is compressed data
-            
+
             let (compressed_data, uncompressed_length) = match self.header.layout {
                 Layout::V2 => {
                     // First 4 bytes are uncompressed length
                     let mut uncomp_len_input = geno_input;
                     let uncomp_len: u32 = winnow::binary::le_u32
                         .parse_next(&mut uncomp_len_input)
-                        .map_err(|e: winnow::error::ErrMode<winnow::error::ContextError>| BgenError::Parse(format!("Failed to parse uncompressed length: {:?}", e)))?;
+                        .map_err(|e: winnow::error::ErrMode<winnow::error::ContextError>| {
+                            BgenError::Parse(format!(
+                                "Failed to parse uncompressed length: {:?}",
+                                e
+                            ))
+                        })?;
                     (&geno_data[4..], uncomp_len as usize)
                 }
                 Layout::V1 => {
@@ -218,25 +224,29 @@ impl<R: Read + Seek> BgenReader<R> {
                     (&geno_data[..], uncomp_len)
                 }
             };
-            
+
             // Decompress
-            let decompressed = crate::decompression::decompress(
+            let decompressed = decompression::decompress(
                 compressed_data,
                 self.header.compression,
                 uncompressed_length,
             )?;
-            
+
             // Parse decompressed data
             let mut decomp_input = Partial::new(decompressed.as_slice());
             match self.header.layout {
                 Layout::V1 => {
-                    let geno = parser::parse_genotype_layout1(&mut decomp_input, self.header.num_samples)
-                        .map_err(|e| BgenError::Parse(format!("Failed to parse genotype data: {:?}", e)))?;
+                    let geno =
+                        parser::parse_genotype_layout1(&mut decomp_input, self.header.num_samples)
+                            .map_err(|e| {
+                                BgenError::Parse(format!("Failed to parse genotype data: {:?}", e))
+                            })?;
                     GenotypeData::Layout1(geno)
                 }
                 Layout::V2 => {
-                    let geno = parser::parse_genotype_layout2(&mut decomp_input)
-                        .map_err(|e| BgenError::Parse(format!("Failed to parse genotype data: {:?}", e)))?;
+                    let geno = parser::parse_genotype_layout2(&mut decomp_input).map_err(|e| {
+                        BgenError::Parse(format!("Failed to parse genotype data: {:?}", e))
+                    })?;
                     GenotypeData::Layout2(geno)
                 }
             }
@@ -244,18 +254,22 @@ impl<R: Read + Seek> BgenReader<R> {
             // Not compressed, parse directly
             match self.header.layout {
                 Layout::V1 => {
-                    let geno = parser::parse_genotype_layout1(&mut geno_input, self.header.num_samples)
-                        .map_err(|e| BgenError::Parse(format!("Failed to parse genotype data: {:?}", e)))?;
+                    let geno =
+                        parser::parse_genotype_layout1(&mut geno_input, self.header.num_samples)
+                            .map_err(|e| {
+                                BgenError::Parse(format!("Failed to parse genotype data: {:?}", e))
+                            })?;
                     GenotypeData::Layout1(geno)
                 }
                 Layout::V2 => {
-                    let geno = parser::parse_genotype_layout2(&mut geno_input)
-                        .map_err(|e| BgenError::Parse(format!("Failed to parse genotype data: {:?}", e)))?;
+                    let geno = parser::parse_genotype_layout2(&mut geno_input).map_err(|e| {
+                        BgenError::Parse(format!("Failed to parse genotype data: {:?}", e))
+                    })?;
                     GenotypeData::Layout2(geno)
                 }
             }
         };
-        
+
         let variant = Variant {
             identifier: VariantIdentifier {
                 id: String::from_utf8(id_bytes)?,
@@ -266,18 +280,18 @@ impl<R: Read + Seek> BgenReader<R> {
             },
             genotype_data,
         };
-        
+
         self.current_variant += 1;
         Ok(Some(variant))
     }
-    
+
     /// Reset to the beginning of the variant data
     pub fn reset(&mut self) -> Result<()> {
         self.reader.seek(SeekFrom::Start(self.variant_data_offset))?;
         self.current_variant = 0;
         Ok(())
     }
-    
+
     /// Get an iterator over all variants
     pub fn variants(&mut self) -> VariantIterator<'_, R> {
         VariantIterator { reader: self }
@@ -291,7 +305,7 @@ pub struct VariantIterator<'a, R: Read + Seek> {
 
 impl<'a, R: Read + Seek> Iterator for VariantIterator<'a, R> {
     type Item = Result<Variant>;
-    
+
     fn next(&mut self) -> Option<Self::Item> {
         match self.reader.read_variant() {
             Ok(Some(variant)) => Some(Ok(variant)),
@@ -311,29 +325,28 @@ mod tests {
         // This is a minimal test - in practice you'd need a real BGEN file
         // Create a minimal BGEN-like structure for testing
         let mut data = Vec::new();
-        
+
         // Offset (4 bytes) - 20 bytes (header starts after first 4 bytes)
         data.extend_from_slice(&20u32.to_le_bytes());
-        
+
         // Header (20 bytes minimum)
         data.extend_from_slice(&20u32.to_le_bytes()); // header length
-        data.extend_from_slice(&0u32.to_le_bytes());  // num variants
-        data.extend_from_slice(&0u32.to_le_bytes());  // num samples
-        data.extend_from_slice(b"bgen");              // magic
+        data.extend_from_slice(&0u32.to_le_bytes()); // num variants
+        data.extend_from_slice(&0u32.to_le_bytes()); // num samples
+        data.extend_from_slice(b"bgen"); // magic
         // Flags: Layout 1 (bit 2 = 1), no compression, no sample IDs
         data.extend_from_slice(&(1u32 << 2).to_le_bytes());
-        
+
         let cursor = Cursor::new(data);
         let result = BgenReader::new(cursor);
-        
+
         if let Err(ref e) = result {
             eprintln!("Error creating reader: {:?}", e);
         }
-        
+
         assert!(result.is_ok());
         let reader = result.unwrap();
         assert_eq!(reader.num_variants(), 0);
         assert_eq!(reader.num_samples(), 0);
     }
 }
-

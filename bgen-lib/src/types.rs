@@ -4,11 +4,11 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Compression {
     /// No compression
-    None = 0,
+    None,
     /// Zlib compression
-    Zlib = 1,
+    Zlib,
     /// Zstandard compression
-    Zstd = 2,
+    Zstd,
 }
 
 impl Compression {
@@ -160,4 +160,3 @@ pub struct Variant {
     /// Genotype probability data
     pub genotype_data: GenotypeData,
 }
-

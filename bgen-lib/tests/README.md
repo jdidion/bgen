@@ -4,7 +4,7 @@ This directory contains comprehensive tests for the BGEN library, including test
 
 ## Overview
 
-**Total: 85 tests** (all passing ✅)
+**Total: 99 tests** (all passing ✅)
 - Unit tests for individual components: 12 tests
 - Integration tests with real data files: 17 tests
 - Ported from limix/bgen: 16 tests (haplotypes + complex + simple)
@@ -12,6 +12,7 @@ This directory contains comprehensive tests for the BGEN library, including test
 - Synthetic data tests: 7 tests
 - Edge case tests: 15 tests
 - Robustness and stress tests: 13 tests
+- Python bgen compatibility tests: 14 tests
 
 ## Test Files
 
@@ -87,6 +88,24 @@ These tests were ported from the C implementation to ensure compatibility and co
   - **`test_allele_count_boundaries`**: Tests allele counts from 2 to 8 alleles
   - **`test_header_immutability`**: Ensures header information doesn't change during reading
 
+### Python bgen Compatibility Tests
+
+- **test_python_compat.rs** - 14 tests ported from [jeremymcrae/bgen](https://github.com/jeremymcrae/bgen)
+  - **`test_load_example_8bits`**: Tests 8-bit precision file loading
+  - **`test_load_example_16bits`**: Tests 16-bit precision file loading
+  - **`test_load_example_2bits`**: Tests 2-bit precision with quantized values
+  - **`test_zstd_compressed`**: Tests Zstd compression (in addition to Zlib)
+  - **`test_load_complex_16bits`**: Tests complex file with variable ploidy at 16-bit precision
+  - **`test_load_complex_base`**: Tests base complex file format
+  - **`test_bit_depth_consistency`**: Tests files with 1, 2, 8, 14, 16, 32-bit depths
+  - **`test_missing_file_error`**: Tests graceful handling of missing files
+  - **`test_probability_precision`**: Tests quantization matches bit depth
+  - **`test_all_variants_readable_multiple_files`**: Tests reading all variants from multiple files
+  - **`test_sample_identifiers`**: Tests sample identifier parsing
+  - **`test_complex_multiallelic`**: Tests multi-allelic variants (2-8 alleles)
+  - **`test_zstd_vs_zlib_consistency`**: Compares Zstd and Zlib results for consistency
+  - **`test_complex_variable_ploidy_all_variants`**: Tests ploidy for all 10 complex variants
+
 ## Test Data
 
 Test data files are located in `tests/data/`:
@@ -95,6 +114,21 @@ Test data files are located in `tests/data/`:
 - `haplotypes.bgen` - Phased genotype data (4 samples, 4 variants)
 - `complex.23bits.bgen` - Complex scenarios with variable ploidy (1-4) and multi-allelic variants (2-8)
 - `example.v11.bgen` - BGEN v1.1 format file (500 samples, 199 variants, Layout 1)
+
+### From jeremymcrae/bgen (Python parser)
+- `example.2bits.bgen` - 2-bit precision (500 samples, 199 variants)
+- `example.8bits.bgen` - 8-bit precision (500 samples, 199 variants)
+- `example.16bits.bgen` - 16-bit precision (500 samples, 199 variants)
+- `example.16bits.zstd.bgen` - 16-bit precision with Zstd compression
+- `complex.16bits.bgen` - Complex file with 16-bit precision (4 samples, 10 variants)
+- `complex.bgen` - Base complex file (4 samples, 10 variants, variable precision)
+
+### Reference Data Files
+- `example.gen` - GEN format reference data (for validation)
+- `example.sample` - Sample file for GEN format
+- `haplotypes.haps` - HAPS format reference data (for haplotypes validation)
+- `complex.vcf` - VCF format reference data (for complex file validation)
+- `complex.sample` - Sample file for complex data
 
 ### Additional Test Files
 - `example.1bits.bgen` - 1-bit precision (500 samples, 199 variants)
@@ -110,7 +144,7 @@ Test data files are located in `tests/data/`:
 Run all tests:
 ```bash
 cargo test
-# Output: Total: 85 passed, 0 failed, 0 ignored
+# Output: Total: 99 passed, 0 failed, 0 ignored
 ```
 
 Run specific test file:
@@ -119,6 +153,7 @@ cargo test --test test_haplotypes
 cargo test --test test_complex
 cargo test --test test_edge_cases
 cargo test --test test_robustness
+cargo test --test test_python_compat
 ```
 
 Run tests by pattern:
@@ -263,14 +298,15 @@ Potential areas for additional testing:
 
 - **Layout 2 (BGEN v1.2+)** is fully supported and comprehensively tested
 - **Layout 1 (BGEN v1.1)** is fully supported with proper handling of format differences
-- Test data files include exact copies from the limix/bgen test suite
+- Test data files include copies from both limix/bgen and jeremymcrae/bgen test suites
 - Probability values are validated for correctness where ground truth is available
-- All 85 tests pass with zero warnings
+- All 99 tests pass with zero warnings
 - Tests cover both synthetic and real-world BGEN files
+- **Zstd compression** is fully tested (in addition to Zlib)
 
 ## Test Comparison
 
-While the specific Python `jeremymcrae/bgen` tests could not be directly accessed, the test suite covers common patterns found in robust BGEN parsers:
+Tests have been ported from both the C implementation ([limix/bgen](https://github.com/limix/bgen)) and Python implementation ([jeremymcrae/bgen](https://github.com/jeremymcrae/bgen)). The test suite covers:
 
 1. **Edge case handling**: Missing data, empty fields, boundary values
 2. **Format variations**: Different layouts, compressions, and precisions

@@ -136,3 +136,6 @@ flycheck_*.rs
 # Local configuration
 .cargo/config.toml.local
 
+
+# oh-my-claudecode scratch
+.omc/

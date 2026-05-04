@@ -10,7 +10,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-winnow = "0.6"
+winnow = "0.7"
 flate2 = "1.0"
 zstd = "0.13"
 log.workspace = true

@@ -19,6 +19,32 @@ pub struct BgenReader<R: Read + Seek> {
     variant_data_offset: u64,
     /// Current variant index
     current_variant: usize,
+    /// Total size of the underlying stream, in bytes. Used to reject
+    /// file-supplied field lengths that exceed what the file can hold before
+    /// allocating a buffer for them (guards against unbounded allocation /
+    /// denial of service from corrupt or hostile files).
+    stream_len: u64,
+}
+
+/// Read a length-prefixed byte buffer, rejecting a declared length that cannot
+/// fit in the remaining stream before allocating. This bounds allocation by the
+/// real file size so a corrupt field cannot request a multi-gigabyte buffer.
+fn read_bounded<R: Read + Seek>(
+    reader: &mut BufReader<R>,
+    len: usize,
+    stream_len: u64,
+    what: &str,
+) -> Result<Vec<u8>> {
+    let pos = reader.stream_position()?;
+    let remaining = stream_len.saturating_sub(pos);
+    if len as u64 > remaining {
+        return Err(BgenError::InvalidData(format!(
+            "declared {what} length {len} exceeds {remaining} bytes remaining in the file (corrupt or truncated input)"
+        )));
+    }
+    let mut buf = vec![0u8; len];
+    reader.read_exact(&mut buf)?;
+    Ok(buf)
 }
 
 impl BgenReader<File> {
@@ -33,6 +59,11 @@ impl<R: Read + Seek> BgenReader<R> {
     /// Create a new BGEN reader from a Read + Seek object
     pub fn new(reader: R) -> Result<Self> {
         let mut buf_reader = BufReader::new(reader);
+
+        // Determine the total stream length so variant reads can bounds-check
+        // file-supplied field lengths before allocating.
+        let stream_len = buf_reader.seek(SeekFrom::End(0))?;
+        buf_reader.seek(SeekFrom::Start(0))?;
 
         // Read the offset (first 4 bytes)
         let mut offset_bytes = [0u8; 4];
@@ -95,6 +126,7 @@ impl<R: Read + Seek> BgenReader<R> {
             sample_identifiers,
             variant_data_offset,
             current_variant: 0,
+            stream_len,
         })
     }
 
@@ -145,22 +177,19 @@ impl<R: Read + Seek> BgenReader<R> {
         let mut id_len_bytes = [0u8; 2];
         self.reader.read_exact(&mut id_len_bytes)?;
         let id_len = u16::from_le_bytes(id_len_bytes) as usize;
-        let mut id_bytes = vec![0u8; id_len];
-        self.reader.read_exact(&mut id_bytes)?;
+        let id_bytes = read_bounded(&mut self.reader, id_len, self.stream_len, "variant id")?;
 
         // Read rsid length (2 bytes) and rsid
         let mut rsid_len_bytes = [0u8; 2];
         self.reader.read_exact(&mut rsid_len_bytes)?;
         let rsid_len = u16::from_le_bytes(rsid_len_bytes) as usize;
-        let mut rsid_bytes = vec![0u8; rsid_len];
-        self.reader.read_exact(&mut rsid_bytes)?;
+        let rsid_bytes = read_bounded(&mut self.reader, rsid_len, self.stream_len, "rsid")?;
 
         // Read chromosome length (2 bytes) and chromosome
         let mut chr_len_bytes = [0u8; 2];
         self.reader.read_exact(&mut chr_len_bytes)?;
         let chr_len = u16::from_le_bytes(chr_len_bytes) as usize;
-        let mut chr_bytes = vec![0u8; chr_len];
-        self.reader.read_exact(&mut chr_bytes)?;
+        let chr_bytes = read_bounded(&mut self.reader, chr_len, self.stream_len, "chromosome")?;
 
         // Read position (4 bytes)
         let mut pos_bytes = [0u8; 4];
@@ -182,8 +211,8 @@ impl<R: Read + Seek> BgenReader<R> {
             let mut allele_len_bytes = [0u8; 4];
             self.reader.read_exact(&mut allele_len_bytes)?;
             let allele_len = u32::from_le_bytes(allele_len_bytes) as usize;
-            let mut allele_bytes = vec![0u8; allele_len];
-            self.reader.read_exact(&mut allele_bytes)?;
+            let allele_bytes =
+                read_bounded(&mut self.reader, allele_len, self.stream_len, "allele")?;
             alleles.push(String::from_utf8(allele_bytes)?);
         }
 
@@ -193,8 +222,12 @@ impl<R: Read + Seek> BgenReader<R> {
         let geno_total_length = u32::from_le_bytes(geno_len_bytes);
 
         // Read the genotype data
-        let mut geno_data = vec![0u8; geno_total_length as usize];
-        self.reader.read_exact(&mut geno_data)?;
+        let geno_data = read_bounded(
+            &mut self.reader,
+            geno_total_length as usize,
+            self.stream_len,
+            "genotype block",
+        )?;
 
         // Now parse the genotype data
         let mut geno_input = Partial::new(geno_data.as_slice());
@@ -206,7 +239,15 @@ impl<R: Read + Seek> BgenReader<R> {
 
             let (compressed_data, uncompressed_length) = match self.header.layout {
                 Layout::V2 => {
-                    // First 4 bytes are uncompressed length
+                    // First 4 bytes are the uncompressed length; the rest is the
+                    // compressed block. Guard against a declared length < 4, which
+                    // would otherwise panic on the &geno_data[4..] slice.
+                    if geno_data.len() < 4 {
+                        return Err(BgenError::InvalidData(format!(
+                            "Layout 2 compressed genotype block too short: {} bytes (need at least 4 for the uncompressed-length prefix)",
+                            geno_data.len()
+                        )));
+                    }
                     let mut uncomp_len_input = geno_input;
                     let uncomp_len: u32 = winnow::binary::le_u32
                         .parse_next(&mut uncomp_len_input)
@@ -334,7 +375,7 @@ mod tests {
         data.extend_from_slice(&0u32.to_le_bytes()); // num variants
         data.extend_from_slice(&0u32.to_le_bytes()); // num samples
         data.extend_from_slice(b"bgen"); // magic
-        // Flags: Layout 1 (bit 2 = 1), no compression, no sample IDs
+                                         // Flags: Layout 1 (bit 2 = 1), no compression, no sample IDs
         data.extend_from_slice(&(1u32 << 2).to_le_bytes());
 
         let cursor = Cursor::new(data);

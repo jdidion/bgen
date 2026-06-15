@@ -1,4 +1,4 @@
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 
 include!(concat!(env!("OUT_DIR"), "/built.rs"));
 
@@ -6,7 +6,7 @@ include!(concat!(env!("OUT_DIR"), "/built.rs"));
 /// - Git commit hash
 /// - Git dirty info (whether the repo had uncommitted changes)
 /// - Cargo package version if no git info found
-pub static VERSION: Lazy<String> = Lazy::new(|| {
+pub static VERSION: LazyLock<String> = LazyLock::new(|| {
     let prefix = if let Some(s) = GIT_COMMIT_HASH {
         format!("{PKG_VERSION}-{s}")
     } else {

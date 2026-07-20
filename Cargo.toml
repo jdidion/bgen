@@ -17,7 +17,7 @@ rust-version = "1.90.0"
 
 [workspace.dependencies]
 log = "0"
-thiserror = "1"
+thiserror = "2"
 rstest = "0"
 
 # Config for 'cargo dist'

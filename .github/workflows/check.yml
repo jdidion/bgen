@@ -24,7 +24,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Set up compilation cache (sccache)
-        uses: mozilla-actions/sccache-action@v0.0.3
+        uses: mozilla-actions/sccache-action@v0.0.11
       - name: Install nextest
         uses: taiki-e/install-action@nextest
       - name: Unit tests
@@ -40,7 +40,7 @@ jobs:
         with:
           components: clippy
       - name: Set up compilation cache (sccache)
-        uses: mozilla-actions/sccache-action@v0.0.3
+        uses: mozilla-actions/sccache-action@v0.0.11
       - name: Clippy check
         run: cargo ci-lint
 
@@ -54,6 +54,6 @@ jobs:
         with:
           components: rustfmt
       - name: Set up compilation cache (sccache)
-        uses: mozilla-actions/sccache-action@v0.0.3
+        uses: mozilla-actions/sccache-action@v0.0.11
       - name: Rustfmt check
         run: cargo ci-fmt
